@@ -1,0 +1,14 @@
+- insert:
+    - id: dsh-web-bridge
+      name: dsh-web-bridge
+
+# DSH replaces the entire webserver configuration when patching its port.
+- id: webserver
+  inject: [webStartup, dshWebBridge]
+  config:
+    host: !!js ctx.webStartup.host ?? '127.0.0.1'
+    port: !!js ctx.dshWebBridge.port
+    tls: !!js ctx.webStartup.tls
+    compression: gzip
+    compressionLevel: 1
+    compressionThresholdBytes: 1024

@@ -1,0 +1,59 @@
+.dsh-web-bridge-action[data-wide='true'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.dsh-web-bridge-action[data-wide] button {
+  width: 100%;
+  -webkit-app-region: no-drag;
+}
+
+.dsh-web-bridge-action[data-wide='true'] button {
+  justify-content: flex-start;
+  gap: 8px;
+  padding-inline: 8px;
+}
+
+.dsh-web-bridge-action[data-wide='false'] button {
+  width: 36px;
+  padding: 0;
+}
+
+.dsh-web-bridge-settings {
+  display: grid;
+  gap: 20px;
+  padding-block: 8px;
+}
+
+.dsh-web-bridge-settings h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 500;
+}
+
+.dsh-web-bridge-address {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dsh-web-bridge-address .row,
+.dsh-web-bridge-address .actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dsh-web-bridge-address .address {
+  box-sizing: border-box;
+  flex: 1 1 220px;
+  min-width: 0;
+  justify-content: space-between;
+  height: 36px;
+}
+
+.dsh-web-bridge-address .address svg {
+  color: var(--dsw-alias-label-secondary);
+}
