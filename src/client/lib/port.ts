@@ -4,7 +4,8 @@ export async function requestPort(
   signal: AbortSignal,
   preference?: PortPreference,
 ): Promise<PortSettings | { error: PortError }> {
-  const response = await fetch(portPath, {
+  // Relative to the document so a deployment under a path prefix still reaches DSH.
+  const response = await fetch(new URL(portPath.slice(1), document.baseURI), {
     method: preference ? 'POST' : 'GET',
     headers: preference ? { 'Content-Type': 'application/json', 'X-DSH-Web-Bridge': '1' } : undefined,
     body: preference ? JSON.stringify(preference) : undefined,
@@ -25,10 +26,9 @@ export function address(port: number) {
 
 export function parseAddress(value: string) {
   const input = value.trim();
-  const local = input.startsWith(prefix);
-  const digits = local ? input.slice(prefix.length).replace(/\/$/, '') : input;
+  const digits = input.startsWith(prefix) ? input.slice(prefix.length).replace(/\/$/, '') : input;
   if (!digits) return 0;
-  if (!/^\d+$/.test(digits)) return 'local';
+  if (/[:/]/.test(digits)) return 'local';
   const port = Number(digits);
   return /^[1-9]\d{3,4}$/.test(digits) && isPort(port) ? port : 'port';
 }

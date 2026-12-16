@@ -1,27 +1,29 @@
-.dsh-web-bridge-action[data-wide='true'] {
-  flex: 1;
-  min-width: 0;
+/* The account row and footer actions occupy separate slots in the sidebar. */
+:has(> div > [data-slot='sidebar.footer.action'] .dsh-web-bridge-action[data-wide='true']) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+
+  & > :has(> [data-slot='sidebar.footer.action']) {
+    display: contents;
+  }
+
+  & [data-slot='sidebar.footer.action'] > [data-slot-item] > :not(.dsh-web-bridge-action) {
+    grid-column: 1 / -1;
+  }
 }
 
-.dsh-web-bridge-action[data-wide] button {
-  width: 100%;
+.dsh-web-bridge-action[data-wide] {
+  order: 1;
+  width: 36px;
+  padding: 0;
   -webkit-app-region: no-drag;
 }
 
-.dsh-web-bridge-action[data-wide='true'] button {
-  justify-content: flex-start;
-  gap: 8px;
-  padding-inline: 8px;
-}
-
-.dsh-web-bridge-action[data-wide='false'] button {
-  width: 36px;
-  padding: 0;
-}
-
+/* The host's General page: 8px above the title and 24px between it and the content. */
 .dsh-web-bridge-settings {
   display: grid;
-  gap: 20px;
+  gap: 24px;
   padding-block: 8px;
 }
 
@@ -56,4 +58,20 @@
 
 .dsh-web-bridge-address .address svg {
   color: var(--dsw-alias-label-secondary);
+}
+
+/* The host words an outcome as a line of text under the control. Its tags are for states and never wrap. */
+.dsh-web-bridge-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xxs-12);
+  overflow-wrap: anywhere;
+}
+
+.dsh-web-bridge-notice[data-failed='true'] {
+  color: var(--dsw-alias-state-error-primary);
 }

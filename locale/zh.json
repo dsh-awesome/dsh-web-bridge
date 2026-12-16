@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "网页桥接",
-    "description": "让 DSH 网页版和桌面端共享工作区与会话。"
+    "description": "在浏览器中使用 DSH 桌面端的工作区和会话。"
   }
 }

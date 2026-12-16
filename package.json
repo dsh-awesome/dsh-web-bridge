@@ -1,7 +1,8 @@
 {
   "name": "dsh-web-bridge",
   "version": "0.1.0",
-  "description": "Connect DSH Web to DSH Desktop to share workspaces and sessions.",
+  "icon": "./icon.png",
+  "description": "Use your DSH Desktop workspaces and sessions in the browser.",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -14,6 +15,7 @@
   },
   "files": [
     "dist",
+    "icon.png",
     "locale",
     "cordis.patch.yml"
   ],

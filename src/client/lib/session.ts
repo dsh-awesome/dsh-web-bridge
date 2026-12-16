@@ -20,13 +20,13 @@ export async function openBrowser(ctx: ClientContext, signal: AbortSignal) {
   const id = activeSession(ctx);
   const remote = ctx.remote.remoteConnection;
   const status = await remote.status(null);
-  if (signal.aborted || !status.ok) return 'offline';
+  if (signal.aborted || !status.ok) return 'network';
   const root = localRoot(status.value.url);
   if (!root) return 'local';
   if (!status.value.loginUrlAllowed) return 'login';
 
   const result = await remote.loginUrl();
-  if (signal.aborted) return 'offline';
+  if (signal.aborted) return 'network';
   if (!result.ok) return 'login';
 
   const prefix = root + '?token=';
@@ -35,7 +35,7 @@ export async function openBrowser(ctx: ClientContext, signal: AbortSignal) {
     return 'local';
   }
 
-  // Electron hands the URL to the system browser and returns no window.
+  // Electron returns null even when the browser opens.
   try {
     window.open(id ? url + marker + id : url, '_blank', 'noopener,noreferrer');
     return 'done';

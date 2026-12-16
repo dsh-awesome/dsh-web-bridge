@@ -47,7 +47,6 @@ export async function apply(ctx: HostContext) {
   const settings = await createPortSettings(join(profile.dir, name + '.json'));
   ctx.provide('dshWebBridge', { port: settings.port });
   ctx.inject(['connection', 'webServer'], ({ connection, webServer }) => {
-    // Exact routes registered with Connection require an authenticated owner.
     connection.fetch.register({
       path: portPath,
       methods: ['GET', 'POST'],

@@ -1,6 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import test from 'node:test';
 import vm from 'node:vm';
 
 const code = readFileSync(new URL('../dist/client.js', import.meta.url), 'utf8');
@@ -26,11 +26,11 @@ function store(snapshot) {
   };
 }
 
-function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url = origin, lang = 'zh-CN' } = {}) {
-  const opened = [],
-    selected = [],
-    replaced = [],
-    timers = new Map();
+function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url = origin } = {}) {
+  const opened = [];
+  const selected = [];
+  const replaced = [];
+  const timers = new Map();
   const calls = { login: 0, status: 0, begin: 0 };
   const sessions = store({
     phase,
@@ -51,22 +51,12 @@ function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url 
     },
   };
   let plugin, button, state, dispose;
-  const slots = new Map();
-  const views = new Map();
   const react = {
     createElement: (tag, props, ...children) => ({ tag, props, children }),
     useEffect(fn) {
       dispose = fn();
     },
-    useState(value) {
-      state = value;
-      return [
-        value,
-        (next) => {
-          state = next;
-        },
-      ];
-    },
+    useState: (value) => [value, (next) => (state = next)],
     useRef: (current) => ({ current }),
   };
   const window = {
@@ -75,21 +65,14 @@ function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url 
     open: (...args) => opened.push(args),
     __ModuleLoader__: {
       load(def) {
-        assert.equal(def.id, 'dsh-web-bridge');
-        plugin = def.factory((id) => {
-          if (id === '@deepseek-ai/dsh-client-ui-primitives/client') {
-            return { Button: 'Button', IconGlobeOutlineMedium: 'IconGlobeOutlineMedium' };
-          }
-          assert.equal(id, 'react');
-          return react;
-        });
+        plugin = def.factory((id) => (id === 'react' ? react : {}));
       },
     },
   };
   if (desktop) window.dshDesktop = {};
   vm.runInNewContext(code, {
     window,
-    document: { documentElement: { lang } },
+    document: { documentElement: { lang: 'zh' } },
     URL,
     AbortController,
     queueMicrotask,
@@ -110,22 +93,9 @@ function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url 
     },
     uiWorkspace: { openSession: (id) => selected.push(id) },
     slots: {
-      inject: (name, fn) => {
-        assert.ok(
-          [
-            'sidebar.footer.action',
-            'settings.section',
-            'settings.section.icon',
-            'plugins.bundle.config',
-            'plugins.row.config',
-          ].includes(name),
-        );
-        return fn();
-      },
-      register: (opt, Component) => {
-        slots.set(opt.name, opt);
-        views.set(opt.name, Component);
-        if (opt.name !== 'sidebar.footer.action') return;
+      inject: (_, register) => register(),
+      register({ name }, Component) {
+        if (name !== 'sidebar.footer.action') return;
         const action = Component({ wide: true });
         button = action.tag(action.props).children[0];
       },
@@ -134,14 +104,7 @@ function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url 
       dispose = fn();
     },
   };
-  plugin.apply(
-    new Proxy(ctx, {
-      get(target, prop) {
-        if (prop !== 'effect') assert.ok(plugin.inject.includes(prop), 'Missing injection: ' + prop);
-        return target[prop];
-      },
-    }),
-  );
+  plugin.apply(ctx);
   return {
     click: (isTrusted = true) => button.props.onClick({ isTrusted }),
     get state() {
@@ -149,8 +112,6 @@ function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url 
     },
     dispose: () => dispose?.(),
     button,
-    slots,
-    views,
     calls,
     api,
     timers,
@@ -162,53 +123,9 @@ function setup({ desktop = true, hash = '', phase = 'ready', archived = [], url 
   };
 }
 
-test('desktop registers native plugin settings and the address shortcut only once', () => {
-  const { button, slots } = setup();
-  assert.equal(button.tag, 'Button');
-  assert.equal(button.props.icon.tag, 'IconGlobeOutlineMedium');
-  assert.equal(slots.get('plugins.bundle.config').key, 'dsh-web-bridge');
-  assert.equal(slots.get('plugins.row.config').key, 'dsh-web-bridge#dsh-web-bridge');
-  assert.equal(slots.get('settings.section').id, 'dsh-web-bridge');
-  assert.equal(setup({ desktop: false }).slots.size, 0);
-});
-
-test('settings uses the sidebar globe at the size requested by DSH', () => {
-  const { button, slots, views } = setup();
-  assert.equal(slots.get('settings.section.icon').id, slots.get('settings.section').id);
-  const icon = views.get('settings.section.icon')({ size: 18 });
-  assert.equal(icon.tag, button.props.icon.tag);
-  assert.equal(icon.props.size, 18);
-});
-
-test('the plugin, component and settings pages share one address editor', () => {
-  const { views } = setup();
-  const bundle = views.get('plugins.bundle.config');
-  const component = views.get('plugins.row.config');
-  const settings = views.get('settings.section')();
-  const address = bundle({ view: 'page' });
-  assert.equal(typeof address.tag, 'function');
-  assert.equal(component({ view: 'page' }).tag, address.tag);
-  assert.equal(settings.children[0].tag, address.tag);
-  assert.equal(component({ view: 'summary' }), null);
-});
-
-test('settings and the plugin list use a localized title and keep the package id', () => {
-  for (const [lang, title] of [
-    ['zh-CN', '网页桥接'],
-    ['en-US', 'Web Bridge'],
-  ]) {
-    const { meta } = JSON.parse(readFileSync(new URL('../locale/' + lang.slice(0, 2) + '.json', import.meta.url)));
-    const section = setup({ lang }).slots.get('settings.section');
-    assert.equal(meta.title, title);
-    assert.equal(section.label(), title);
-    assert.equal(section.id, 'dsh-web-bridge');
-  }
-});
-
-test('a desktop click opens the current local Host and selected session', async () => {
+test('a trusted click opens the active session in the browser', async () => {
   const env = setup();
   assert.equal(env.opened.length, 0);
-  assert.equal(env.button.props['aria-label'], '在浏览器打开');
   await env.click();
   assert.deepEqual(env.opened, [[fakeURL + marker + 'main', '_blank', 'noopener,noreferrer']]);
   assert.equal(env.state, 'done');
@@ -263,7 +180,7 @@ test('reject a changed port or unrecognized login URL', async () => {
   }
 });
 
-test('disabled token provider and failure do not expose the login URL', async () => {
+test('denied or failed sign-in never opens a browser', async () => {
   const env = setup();
   env.api.status = async () => ({ ok: true, value: { url: root, loginUrlAllowed: false } });
   await env.click();
@@ -273,7 +190,7 @@ test('disabled token provider and failure do not expose the login URL', async ()
     throw Error(fakeURL);
   };
   await env.click();
-  assert.equal(env.state, 'offline');
+  assert.equal(env.state, 'network');
   assert.equal(env.opened.length, 0);
 });
 

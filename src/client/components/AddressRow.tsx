@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Button, IconEditOutlineRegular, Input, Tag } from '@deepseek-ai/dsh-client-ui-primitives/client';
+import { Button, IconEditOutlineRegular, Input } from '@deepseek-ai/dsh-client-ui-primitives/client';
 
 import type { ClientContext } from '../context';
 import { usePortSettings } from '../hooks/use-port-settings';
@@ -11,8 +11,6 @@ export function AddressRow({ ctx }: { ctx: ClientContext }) {
   const edit = React.useRef<HTMLButtonElement>(null);
   const input = React.useRef<HTMLInputElement>(null);
   const wasEditing = React.useRef(false);
-  const notice = port.invalid ?? port.notice;
-  const failed = Boolean(port.invalid || port.failed);
 
   React.useEffect(() => {
     if (port.editing && input.current) {
@@ -46,7 +44,7 @@ export function AddressRow({ ctx }: { ctx: ClientContext }) {
               ref={input}
               className="address"
               aria-label={text.address}
-              aria-invalid={Boolean(port.invalid)}
+              aria-invalid={port.invalid}
               autoComplete="off"
               value={port.value}
               disabled={port.saving}
@@ -61,11 +59,7 @@ export function AddressRow({ ctx }: { ctx: ClientContext }) {
               <Button onClick={port.discard} disabled={port.saving}>
                 {text.cancel}
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={port.saving || !port.dirty || !!port.invalid || !!port.reload}
-              >
+              <Button type="submit" variant="primary" disabled={!port.canSave}>
                 {port.saving ? text.saving : text.save}
               </Button>
             </div>
@@ -86,11 +80,11 @@ export function AddressRow({ ctx }: { ctx: ClientContext }) {
             <OpenButton ctx={ctx} />
           </div>
         ))}
-      {notice && (
-        <div role={failed ? 'alert' : 'status'}>
-          <Tag tone={failed ? 'danger' : 'quiet'}>{notice}</Tag>
+      {port.notice && (
+        <div className="dsh-web-bridge-notice" data-failed={port.failed} role={port.failed ? 'alert' : 'status'}>
+          <span>{port.notice}</span>
           {port.reload && (
-            <Button size="sm" onClick={port.reload}>
+            <Button variant="outline" size="sm" onClick={port.reload}>
               {text.reload}
             </Button>
           )}

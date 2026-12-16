@@ -26,9 +26,7 @@ export function apply(ctx: ClientContext) {
   );
   ctx.slots.inject('settings.section', () =>
     ctx.slots.register({ name: 'settings.section', id: name, order: 26, label: () => text.title }, () => (
-      <Settings>
-        <AddressRow ctx={ctx} />
-      </Settings>
+      <Settings ctx={ctx} />
     )),
   );
   ctx.slots.inject('settings.section.icon', () =>

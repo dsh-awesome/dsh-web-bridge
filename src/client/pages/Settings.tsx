@@ -1,12 +1,14 @@
 import * as React from 'react';
 
+import { AddressRow } from '../components/AddressRow';
+import type { ClientContext } from '../context';
 import { text } from '../locale';
 
-export function Settings({ children }: React.PropsWithChildren) {
+export function Settings({ ctx }: { ctx: ClientContext }) {
   return (
     <section className="dsh-web-bridge-settings">
       <h2>{text.title}</h2>
-      {children}
+      <AddressRow ctx={ctx} />
     </section>
   );
 }

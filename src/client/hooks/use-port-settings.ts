@@ -49,36 +49,34 @@ export function usePortSettings() {
   }, []);
 
   const current = settings ? address(settings.activePort) : '';
-  const value = draft ?? (settings?.port ? address(settings.port) : current);
+  const initial = settings?.port ? address(settings.port) : current;
+  const value = draft ?? initial;
   const editing = draft !== undefined;
   const port = parseAddress(value);
-  const readOnly = settings?.issue === 'override' || settings?.issue === 'read';
-  const reload = error === 'network' || error === 'conflict' || settings?.issue === 'read';
-  const fieldError = typeof port === 'string' ? port : error === 'blocked' || error === 'busy' ? error : undefined;
-  const dirty = editing && (port !== settings?.port || settings?.issue === 'invalid');
+  const issue = error ?? settings?.issue;
+  const readOnly = issue === 'override' || issue === 'read';
+  const reload = issue === 'network' || issue === 'conflict' || issue === 'read';
+  const invalid = typeof port === 'string' || error === 'blocked' || error === 'busy' || error === 'port';
+  // Opening the editor must not pin an automatically assigned port.
+  const changed = settings?.issue === 'invalid' || (value !== initial && port !== settings?.port);
+  const canSave = editing && changed && !readOnly && !saving && !invalid && !reload;
 
-  function edit(value: string) {
-    if (saving || readOnly) return;
+  function edit(value?: string) {
+    if (saving || (readOnly && value !== undefined)) return;
     setDraft(value);
     setSaved(false);
     if (!reload) setError(undefined);
   }
 
-  function discard() {
-    if (saving) return;
-    setDraft(undefined);
-    if (!reload) setError(undefined);
-  }
-
   function save() {
-    if (!settings || typeof port !== 'number' || fieldError || !dirty || readOnly || saving || reload) return;
+    if (!canSave || !settings || typeof port !== 'number') return;
     void load({ port, revision: settings.revision });
   }
 
   function notice() {
-    if (error && !fieldError) return text[error];
+    if (typeof port === 'string') return text[port];
+    if (issue) return text[issue];
     if (!settings) return text.loading;
-    if (settings.issue) return text[settings.issue];
     if (editing) return;
     if (settings.fallback) return text.fallback(settings.port);
     if (settings.pending) return text.restart(settings.port);
@@ -89,15 +87,15 @@ export function usePortSettings() {
     current,
     value,
     editing,
-    dirty,
+    canSave,
     saving,
     readOnly,
     edit,
     save,
-    discard,
+    discard: () => edit(),
     canReset: Boolean(settings?.port) && port !== 0,
-    invalid: fieldError ? text[fieldError] : undefined,
-    failed: Boolean(error || settings?.issue),
+    invalid,
+    failed: invalid || Boolean(issue),
     notice: notice(),
     reload: reload ? () => load() : undefined,
   };
