@@ -1,17 +1,14 @@
 import { join } from 'node:path';
 
 import { name, portPath } from '../shared';
-import { createPortSettings } from './port';
+import { createPortSettings, fixedPort } from './port';
 
 export { name };
 export const inject = ['webStartup', 'profileContext'];
 
 interface ServerContext {
-  webServer: {
-    port?: number;
-    config: { port: number };
-    getOrigin(): string;
-  };
+  // Routes only run after the listener has bound, so the port is always known here.
+  webServer: { port: number };
   connection: {
     fetch: {
       register(route: {
@@ -33,31 +30,22 @@ interface HostContext {
 
 export async function apply(ctx: HostContext) {
   const { webStartup: startup, profileContext: profile } = ctx;
-  if (
-    profile.name !== 'desktop' ||
-    startup.host !== '127.0.0.1' ||
-    startup.port !== 0 ||
-    startup.tls ||
-    startup.publicUrl
-  ) {
-    ctx.provide('dshWebBridge', { port: startup.port ?? 3080 });
-    return;
-  }
+  const editable =
+    profile.name === 'desktop' &&
+    startup.host === '127.0.0.1' &&
+    startup.port === 0 &&
+    !startup.tls &&
+    !startup.publicUrl;
+  const settings = editable ? await createPortSettings(join(profile.dir, name + '.json')) : undefined;
+  ctx.provide('dshWebBridge', { port: settings ? settings.port : (startup.port ?? 3080) });
 
-  const settings = await createPortSettings(join(profile.dir, name + '.json'));
-  ctx.provide('dshWebBridge', { port: settings.port });
   ctx.inject(['connection', 'webServer'], ({ connection, webServer }) => {
     connection.fetch.register({
       path: portPath,
-      methods: ['GET', 'POST'],
+      // The settings page still asks for a port DSH chose itself, so it can show it read-only.
+      methods: settings ? ['GET', 'POST'] : ['GET'],
       requestBody: 'buffered',
-      async fetch(request) {
-        const { port, config } = webServer;
-        if (!port || webServer.getOrigin() !== 'http://127.0.0.1:' + port) {
-          return new Response(null, { status: 403 });
-        }
-        return settings.handle(request, port, config.port);
-      },
+      fetch: async (request) => (settings ? settings.handle(request, webServer.port) : fixedPort(webServer.port)),
     });
   });
 }

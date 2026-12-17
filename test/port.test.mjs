@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,84 +8,117 @@ import test from 'node:test';
 
 import { apply } from '../dist/index.js';
 
-async function setup(t) {
-  const dir = await mkdtemp(join(tmpdir(), 'dsh-web-bridge-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
-  const webServer = {
-    port: 49152,
-    config: {},
-    getOrigin: () => 'http://127.0.0.1:' + webServer.port,
-  };
-  let route;
-  async function start() {
-    await apply({
-      webStartup: { host: '127.0.0.1', port: 0 },
-      profileContext: { name: 'desktop', dir },
-      provide: (_, config) => (webServer.config = config),
-      inject: (_, register) =>
-        register({
-          webServer,
-          connection: { fetch: { register: (value) => (route = value) } },
-        }),
-    });
+const header = { 'Content-Type': 'application/json', 'X-DSH-Web-Bridge': '1' };
+
+async function start(t, { startup = { host: '127.0.0.1', port: 0 }, profile = 'desktop', dir } = {}) {
+  if (!dir) {
+    dir = await mkdtemp(join(tmpdir(), 'dsh-web-bridge-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
   }
-  await start();
-  const headers = { 'Content-Type': 'application/json', 'X-DSH-Web-Bridge': '1' };
-  const request = (init) => route.fetch(new Request(webServer.getOrigin() + route.path, init));
-  const read = async () => (await request()).json();
-  const save = (port, revision, custom = headers) =>
-    request({ method: 'POST', headers: custom, body: JSON.stringify({ port, revision }) });
-  return { start, webServer, request, read, save };
+  const env = { dir, webServer: { port: 49152 } };
+  await apply({
+    webStartup: startup,
+    profileContext: { name: profile, dir },
+    provide: (_, value) => (env.provided = value),
+    inject: (_, register) =>
+      register({ webServer: env.webServer, connection: { fetch: { register: (route) => (env.route = route) } } }),
+  });
+  env.request = (init) => env.route.fetch(new Request('http://127.0.0.1:49152' + env.route.path, init));
+  env.read = async () => (await env.request()).json();
+  env.save = (port, revision, headers = header) =>
+    env.request({ method: 'POST', headers, body: JSON.stringify({ port, revision }) });
+  return env;
 }
 
-test('port changes require a local address, the plugin header and a valid port', async (t) => {
-  const { webServer, read, save, request } = await setup(t);
+test('a save needs the plugin header and a port the browser allows', async (t) => {
+  const { request, read, save, route } = await start(t);
+  assert.equal(route.path, '/api/dsh-web-bridge/port');
+  assert.deepEqual(route.methods, ['GET', 'POST']);
   const response = await request();
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const initial = await response.json();
-  assert.equal((await save(49152, initial.revision, { 'Content-Type': 'application/json' })).status, 415);
+  assert.deepEqual(initial, { port: 0, revision: 'new', activePort: 49152, pending: false, fallback: false });
+  assert.equal((await save(5000, initial.revision, { 'Content-Type': 'application/json' })).status, 403);
   for (const port of [1023, 65536, 4321.5, '4070', null, 6000]) {
     const result = await save(port, initial.revision);
     assert.equal(result.status, 400);
     assert.equal((await result.json()).error, port === 6000 ? 'blocked' : 'port');
   }
   assert.deepEqual(await read(), initial);
-  webServer.config.port = 49152;
-  assert.equal((await save(0, initial.revision)).status, 409);
-  webServer.getOrigin = () => 'https://example.invalid';
-  assert.equal((await request()).status, 403);
 });
 
-test('concurrent saves preserve the first change and reset restores automatic assignment', async (t) => {
-  const { read, save, webServer } = await setup(t);
+test('the second of two saves from the same revision is a conflict and reset returns to automatic', async (t) => {
+  const { read, save, dir } = await start(t);
   const { revision } = await read();
-  const [saved, stale] = await Promise.all([save(webServer.port, revision), save(0, revision)]);
-  assert.equal(saved.status, 200);
-  assert.equal(stale.status, 409);
-  assert.equal((await stale.json()).error, 'conflict');
+  const [first, second] = await Promise.all([save(49152, revision), save(0, revision)]);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 409);
+  assert.equal((await second.json()).error, 'conflict');
   const current = await read();
-  assert.equal(current.port, webServer.port);
+  assert.equal(current.port, 49152);
   assert.equal(current.pending, true);
   assert.notEqual(current.revision, revision);
-  const reset = await save(0, current.revision);
-  assert.equal((await reset.json()).pending, false);
+  assert.deepEqual(JSON.parse(await readFile(join(dir, 'dsh-web-bridge.json'), 'utf8')), {
+    port: 49152,
+    revision: current.revision,
+  });
+  assert.equal((await (await save(0, current.revision)).json()).pending, false);
   assert.equal((await read()).port, 0);
 });
 
-test('a busy port is rejected on save and falls back to automatic on startup', async (t) => {
-  const { read, save, start, webServer } = await setup(t);
-  const server = createServer();
-  server.listen(0, '127.0.0.1');
+test('a busy port is refused on save and replaced by an automatic one on the next start', async (t) => {
+  const env = await start(t);
+  const server = createServer().listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
   const { port } = server.address();
-  webServer.port = port === 49152 ? 49153 : 49152;
-  const { revision } = await read();
-  const busy = await save(port, revision);
-  assert.equal((await busy.json()).error, 'busy');
-  webServer.port = port;
-  assert.equal((await save(port, revision)).status, 200);
-  await start();
-  assert.equal(webServer.config.port, 0);
-  assert.equal((await read()).fallback, true);
+  if (port === env.webServer.port) env.webServer.port++;
+  const { revision } = await env.read();
+  assert.equal((await (await env.save(port, revision)).json()).error, 'busy');
+  // The port DSH is listening on right now is taken by DSH itself, not by someone else.
+  env.webServer.port = port;
+  assert.equal((await env.save(port, revision)).status, 200);
+  const next = await start(t, { dir: env.dir });
+  assert.equal(next.provided.port, 0);
+  assert.equal((await next.read()).fallback, true);
+});
+
+test('a malformed settings file is reported and the next save replaces it', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-web-bridge-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, 'dsh-web-bridge.json'), '{');
+  const env = await start(t, { dir });
+  const invalid = await env.read();
+  assert.equal(invalid.issue, 'invalid');
+  assert.equal((await env.save(5000, invalid.revision)).status, 200);
+  assert.equal((await env.read()).issue, undefined);
+});
+
+test('a port DSH chose itself is reported read-only and the saved port is left alone', async (t) => {
+  for (const [startup, profile] of [
+    [{ host: '127.0.0.1', port: 5000 }, 'desktop'],
+    [{ host: '127.0.0.1', port: 0, publicUrl: 'https://dsh.invalid/' }, 'desktop'],
+    [{ host: '127.0.0.1', port: 0, tls: {} }, 'desktop'],
+    [{ host: '127.0.0.1', port: 0 }, 'web'],
+  ]) {
+    const dir = await mkdtemp(join(tmpdir(), 'dsh-web-bridge-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const saved = JSON.stringify({ port: 49153, revision: 'saved' });
+    await writeFile(join(dir, 'dsh-web-bridge.json'), saved);
+    const env = await start(t, { startup, profile, dir });
+    env.webServer.port = 5000;
+    assert.equal(env.provided.port, startup.port);
+    assert.deepEqual(env.route.methods, ['GET']);
+    const response = await env.request();
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await response.json(), {
+      port: 5000,
+      revision: 'override',
+      activePort: 5000,
+      pending: false,
+      fallback: false,
+      issue: 'override',
+    });
+    assert.equal(await readFile(join(dir, 'dsh-web-bridge.json'), 'utf8'), saved);
+  }
 });

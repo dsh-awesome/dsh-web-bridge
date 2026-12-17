@@ -1,66 +1,126 @@
+import * as React from 'react';
+
 import { meta as enMeta } from '../../locale/en.json';
 import { meta as zhMeta } from '../../locale/zh.json';
+import type { ClientContext } from './context';
+import type { AddressError } from './hooks/use-port-settings';
+import type { OpenError } from './lib/session';
+import type { PortError } from '../shared';
 
 const zh = {
   title: zhMeta.title,
-  label: '在浏览器中打开',
-  hint: '默认浏览器将获得 DSH 的完整访问权限',
-  pending: '正在打开…',
-  retry: '重试',
-  local: '仅支持本机地址',
-  login: '请检查 DSH 登录设置',
-  open: '无法打开默认浏览器',
-  edit: '编辑端口',
-  address: '访问地址',
-  reset: '恢复默认',
-  save: '保存',
-  saving: '保存中…',
-  cancel: '取消',
-  reload: '重新加载',
-  loading: '加载中…',
-  restart: (port: number) => (port ? `重启 DSH 后使用端口 ${port}` : '重启 DSH 后自动分配端口'),
-  fallback: (port: number) => `端口 ${port} 不可用，已改用临时端口`,
-  saved: '已保存',
-  invalid: '端口设置无效，请重新保存',
-  read: '无法读取端口设置',
-  write: '保存失败，请检查文件权限',
-  network: '无法连接 DSH',
-  override: '端口由 DSH 配置指定',
-  port: '端口范围为 1024–65535',
-  blocked: '浏览器已禁用此端口',
-  busy: '端口不可用，请更换',
-  conflict: '端口设置已更改，请重新加载',
+
+  common: {
+    loading: '加载中',
+    save: '保存',
+    saving: '保存中…',
+    saved: '已保存',
+    cancel: '取消',
+    reload: '重新加载',
+    retry: '重试',
+  },
+
+  browser: {
+    label: '在浏览器中打开',
+    hint: '默认浏览器将获得 DSH 的完整访问权限',
+    pending: '打开中…',
+  },
+
+  port: {
+    edit: '编辑端口',
+    editAddress: (address: string) => `编辑端口，当前为 ${address}`,
+    address: '访问地址',
+    reset: '恢复默认',
+    override: '端口由 DSH 配置指定',
+    invalid: '端口设置无效，请重新保存',
+    restart: (port: number) => (port ? `重启 DSH 后使用端口 ${port}` : '重启 DSH 后使用自动分配的端口'),
+    fallback: (port: number) => `端口 ${port} 不可用，已改用自动分配的端口`,
+  },
+
+  errors: {
+    address: '只能修改端口号',
+    port: '请输入 1024 到 65535 之间的端口',
+    blocked: '浏览器不允许使用此端口，请更换',
+    busy: '端口不可用，请更换',
+    conflict: '端口设置已更改，请重新加载',
+    read: '无法读取端口设置，请重试',
+    write: '保存失败，请检查文件权限',
+    network: '无法连接 DSH，请重试',
+    link: '无法生成本机登录链接，请检查“设置 → 远程连接”',
+  } satisfies Record<PortError | AddressError | OpenError, string>,
 };
 
 const en: typeof zh = {
   title: enMeta.title,
-  label: 'Open in browser',
-  hint: 'Your default browser will have full access to DSH',
-  pending: 'Opening…',
-  retry: 'Retry',
-  local: 'Local addresses only',
-  login: 'Check your DSH sign-in settings',
-  open: 'Cannot open the default browser',
-  edit: 'Edit port',
-  address: 'URL',
-  reset: 'Reset',
-  save: 'Save',
-  saving: 'Saving…',
-  cancel: 'Cancel',
-  reload: 'Reload',
-  loading: 'Loading…',
-  restart: (port) => (port ? `Restart DSH to use port ${port}` : 'Restart DSH to assign a port automatically'),
-  fallback: (port) => `Port ${port} unavailable. Using a temporary port.`,
-  saved: 'Saved',
-  invalid: 'Invalid port settings. Save again.',
-  read: 'Cannot read port settings',
-  write: 'Cannot save. Check file permissions.',
-  network: 'Cannot reach DSH',
-  override: 'Port set by the DSH profile',
-  port: 'Enter a port from 1024 to 65535',
-  blocked: 'Browsers block this port',
-  busy: 'Port unavailable. Try another.',
-  conflict: 'Port settings changed. Reload to continue.',
+
+  common: {
+    loading: 'Loading',
+    save: 'Save',
+    saving: 'Saving…',
+    saved: 'Saved',
+    cancel: 'Cancel',
+    reload: 'Reload',
+    retry: 'Retry',
+  },
+
+  browser: {
+    label: 'Open in browser',
+    hint: 'Your default browser will have full access to DSH',
+    pending: 'Opening…',
+  },
+
+  port: {
+    edit: 'Edit port',
+    editAddress: (address) => `Edit port, currently ${address}`,
+    address: 'Address',
+    reset: 'Reset to default',
+    override: 'Port set by the DSH configuration',
+    invalid: 'Port settings are invalid; save again',
+    restart: (port) => (port ? `Restart DSH to use port ${port}` : 'Restart DSH to use an automatically assigned port'),
+    fallback: (port) => `Port ${port} is unavailable; using an automatically assigned port`,
+  },
+
+  errors: {
+    address: 'Only the port can be changed.',
+    port: 'Enter a port from 1024 to 65535.',
+    blocked: 'Browsers block this port. Try another.',
+    busy: 'This port is unavailable. Try another.',
+    conflict: 'Port settings changed. Reload to continue.',
+    read: 'Could not read port settings. Try again.',
+    write: 'Could not save. Check file permissions.',
+    network: 'Could not reach DSH. Try again.',
+    link: 'Could not create a sign-in link. Check Settings → Remote connection.',
+  },
 };
 
-export const text = (document.documentElement.lang || navigator.language).startsWith('zh') ? zh : en;
+type Locale = ClientContext['locale'];
+
+const select = (language: string) => (language.startsWith('zh') ? zh : en);
+let source: Locale | undefined;
+
+// Reassigned when the host language changes; modules read it at render time.
+export let text = select(document.documentElement.lang);
+
+export function bindLocale(locale: Locale) {
+  source = locale;
+  current();
+  // Slot labels read `text` outside React, so keep it current even when no view re-renders.
+  locale.subscribe(current);
+}
+
+function current() {
+  if (source) text = select(source.getSnapshot().active);
+  return text;
+}
+
+function subscribe(notify: () => void) {
+  return source ? source.subscribe(notify) : () => {};
+}
+
+/** Re-renders a slot view when the host language changes. */
+export function localized<P extends object>(View: React.ComponentType<P>) {
+  return function Localized(props: P) {
+    React.useSyncExternalStore(subscribe, current);
+    return React.createElement(View, props);
+  };
+}

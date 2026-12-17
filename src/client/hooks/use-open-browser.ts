@@ -1,13 +1,11 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { ClientContext } from '../context';
-import { openBrowser } from '../lib/session';
+import { openBrowser, type OpenError } from '../lib/session';
 import { text } from '../locale';
 
-type ActionState = 'idle' | 'pending' | Awaited<ReturnType<typeof openBrowser>>;
-
 export function useOpenBrowser(ctx: ClientContext) {
-  const [state, setState] = useState<ActionState>('idle');
+  const [state, setState] = useState<'idle' | 'pending' | OpenError>('idle');
   const pending = useRef<AbortController | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -20,8 +18,9 @@ export function useOpenBrowser(ctx: ClientContext) {
     [],
   );
 
-  async function handleOpen(event: MouseEvent<HTMLButtonElement>) {
-    if (!event.isTrusted || pending.current || state === 'done') return;
+  async function handleOpen() {
+    // A second click can land before React disables the button.
+    if (pending.current) return;
     const attempt = new AbortController();
     pending.current = attempt;
     setState('pending');
@@ -31,16 +30,16 @@ export function useOpenBrowser(ctx: ClientContext) {
       setState('network');
     }, 10000);
 
+    // The remote call rejects when the connection to DSH drops.
     const result = await openBrowser(ctx, attempt.signal).catch(() => 'network' as const);
     if (attempt !== pending.current) return;
     clearTimeout(timer.current);
     pending.current = null;
-    setState(result);
-    if (result === 'done') timer.current = setTimeout(() => setState('idle'), 1500);
+    setState(result === 'done' ? 'idle' : result);
   }
 
-  const disabled = state === 'pending' || state === 'done';
-  const error = state === 'idle' || disabled ? undefined : text[state];
-  const label = error ? text.retry : disabled ? text.pending : text.label;
+  const disabled = state === 'pending';
+  const error = state === 'idle' || disabled ? undefined : text.errors[state];
+  const label = disabled ? text.browser.pending : text.browser.label;
   return { handleOpen, label, disabled, error };
 }

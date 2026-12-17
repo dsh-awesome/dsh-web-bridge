@@ -10,13 +10,16 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
     }
   >;
   export const Input: ComponentType<ComponentPropsWithRef<'input'>>;
+  export const StateDot: ComponentType<{ state: 'ongoing' }>;
   export const Tooltip: ComponentType<{
     label: string;
-    side?: 'top' | 'bottom' | 'left' | 'right';
+    side?: 'top';
     delayMs?: number;
     portal?: boolean;
     children: ReactElement;
   }>;
-  export const IconGlobeOutlineMedium: ComponentType<{ size?: number }>;
-  export const IconEditOutlineRegular: ComponentType<{ size?: number }>;
+  type Icon = ComponentType<{ size?: number }>;
+  export const IconGlobeOutlineMedium: Icon;
+  export const IconGlobeOutlineRegular: Icon;
+  export const IconWarningOutlineRegular: Icon;
 }

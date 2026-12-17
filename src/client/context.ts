@@ -13,12 +13,14 @@ interface Session {
 type Result<T> = { ok: true; value: T } | { ok: false };
 
 export interface ClientContext {
+  locale: {
+    getSnapshot(): { active: string };
+    subscribe(notify: () => void): () => void;
+  };
   slots: {
     inject(slot: string, register: () => unknown): void;
     register<P>(
-      options:
-        | { name: string; id: string; order: number; label?: () => string }
-        | { name: 'plugins.bundle.config' | 'plugins.row.config'; key: string },
+      options: { name: string; id?: string; key?: string; order?: number; label?: () => string },
       view: ComponentType<P>,
     ): unknown;
   };
@@ -27,10 +29,7 @@ export interface ClientContext {
   layout: { beginNavigation(): void };
   uiWorkspace: { openSession(id: string): void };
   remote: {
-    remoteConnection: {
-      status(id: null): Promise<Result<{ url: string; loginUrlAllowed: boolean }>>;
-      loginUrl(): Promise<Result<string>>;
-    };
+    remoteConnection: { loginUrl(): Promise<Result<string>> };
   };
   effect(register: () => () => void): void;
 }

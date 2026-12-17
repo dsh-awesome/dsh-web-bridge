@@ -1,6 +1,6 @@
 - insert:
     - id: dsh-web-bridge
-      name: dsh-web-bridge
+      name: "@dsh-awesome/dsh-web-bridge"
 
 # DSH replaces the entire webserver configuration when patching its port.
 - id: webserver

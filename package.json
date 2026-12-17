@@ -1,8 +1,8 @@
 {
-  "name": "dsh-web-bridge",
-  "version": "0.1.0",
+  "name": "@dsh-awesome/dsh-web-bridge",
+  "version": "0.2.0",
   "icon": "./icon.png",
-  "description": "Use your DSH Desktop workspaces and sessions in the browser.",
+  "description": "Use your workspaces and sessions from the DSH desktop app in the browser.",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -26,7 +26,7 @@
     "prepack": "npm run build"
   },
   "engines": {
-    "dsh": "0.3.0-rc.2"
+    "dsh": "0.3.0-rc.2 || 0.3.0-rc.3"
   },
   "dsh": {
     "bundle": {

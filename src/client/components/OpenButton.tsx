@@ -5,40 +5,21 @@ import type { ClientContext } from '../context';
 import { useOpenBrowser } from '../hooks/use-open-browser';
 import { text } from '../locale';
 
-export function OpenButton({ ctx, wide }: { ctx: ClientContext; wide?: boolean }) {
+/** The sidebar footer action next to the account row. */
+export function OpenButton({ ctx, wide }: { ctx: ClientContext; wide: boolean }) {
   const { handleOpen, label, disabled, error } = useOpenBrowser(ctx);
-  const sidebar = wide !== undefined;
-  const button = (
-    <Button
-      className={sidebar ? 'dsh-web-bridge-action' : undefined}
-      data-wide={wide}
-      variant={sidebar ? 'ghost' : 'primary'}
-      icon={<IconGlobeOutlineMedium size={sidebar ? 18 : 16} />}
-      title={sidebar ? undefined : (error ?? text.hint)}
-      aria-label={label}
-      disabled={disabled}
-      onClick={handleOpen}
-    >
-      {!sidebar && <span aria-live="polite">{label}</span>}
-    </Button>
-  );
-
-  if (sidebar) {
-    return (
-      <Tooltip label={error ?? `${label}\n${text.hint}`} side="top" delayMs={300} portal>
-        {button}
-      </Tooltip>
-    );
-  }
-
+  // A failure must not replace the icon's only name.
+  const name = error ? `${text.browser.label}\n${error}` : label;
   return (
-    <div>
-      {button}
-      {error && (
-        <div className="dsh-web-bridge-notice" data-failed role="alert">
-          {error}
-        </div>
-      )}
-    </div>
+    <Tooltip label={error ? name : `${label}\n${text.browser.hint}`} side="top" delayMs={300} portal>
+      <Button
+        className="dsh-web-bridge-action"
+        data-wide={wide}
+        icon={<IconGlobeOutlineMedium size={18} />}
+        aria-label={name}
+        disabled={disabled}
+        onClick={handleOpen}
+      />
+    </Tooltip>
   );
 }

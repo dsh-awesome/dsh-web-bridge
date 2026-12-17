@@ -13,7 +13,7 @@ export interface PortSettings extends PortPreference {
   issue?: 'invalid' | 'read' | 'override';
 }
 
-export type PortError = 'port' | 'blocked' | 'busy' | 'conflict' | 'write' | 'read' | 'override' | 'network';
+export type PortError = 'port' | 'blocked' | 'busy' | 'conflict' | 'write' | 'read';
 
 export function isPort(port: unknown): port is number {
   return typeof port === 'number' && Number.isInteger(port) && (port === 0 || (port >= 1024 && port <= 65535));

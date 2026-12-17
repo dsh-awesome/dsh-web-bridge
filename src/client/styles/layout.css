@@ -1,4 +1,7 @@
-/* The account row and footer actions occupy separate slots in the sidebar. */
+/*
+ * The host stacks footer actions above the Settings row. Put the globe button at the end of
+ * the Settings row instead; other plugins' items in the same slot span the full row above it.
+ */
 :has(> div > [data-slot='sidebar.footer.action'] .dsh-web-bridge-action[data-wide='true']) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -17,7 +20,6 @@
   order: 1;
   width: 36px;
   padding: 0;
-  -webkit-app-region: no-drag;
 }
 
 /* The host's General page: 8px above the title and 24px between it and the content. */
@@ -34,44 +36,147 @@
   font-weight: 500;
 }
 
-.dsh-web-bridge-address {
+/* The host's access address card in Settings → Remote connection. */
+.dsh-web-bridge-card {
+  container-type: inline-size;
   display: grid;
-  gap: 8px;
+  gap: 16px;
   min-width: 0;
+  padding: 16px;
+  border: 0.5px solid var(--dsw-alias-settings-card-stroke);
+  border-radius: var(--dsw-radius-xl);
+  background: var(--dsw-alias-settings-card-fill);
+
+  & button {
+    flex: none;
+  }
 }
 
-.dsh-web-bridge-address .row,
-.dsh-web-bridge-address .actions {
+.dsh-web-bridge-head {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.dsh-web-bridge-address .address {
-  box-sizing: border-box;
-  flex: 1 1 220px;
-  min-width: 0;
+  align-items: flex-start;
   justify-content: space-between;
-  height: 36px;
+  gap: 12px;
+  min-width: 0;
+
+  & > div {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  & h3 {
+    margin: 0;
+    font: var(--dsw-font-s-strong-14);
+  }
+  & p {
+    margin: 0;
+    color: var(--dsw-alias-label-secondary);
+    font: var(--dsw-font-xs-13);
+  }
 }
 
-.dsh-web-bridge-address .address svg {
-  color: var(--dsw-alias-label-secondary);
-}
-
-/* The host words an outcome as a line of text under the control. Its tags are for states and never wrap. */
-.dsh-web-bridge-notice {
+/* The address and its actions keep one 28px line in both reading and editing. */
+.dsh-web-bridge-link {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
   min-width: 0;
-  color: var(--dsw-alias-label-secondary);
-  font: var(--dsw-font-xxs-12);
-  overflow-wrap: anywhere;
 }
 
-.dsh-web-bridge-notice[data-failed='true'] {
+.dsh-web-bridge-link .dsh-web-bridge-field {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  box-sizing: border-box;
+  height: 28px;
+  min-width: 0;
+  padding: 0 10px;
+  border-radius: var(--dsw-radius-sm);
+  overflow: hidden;
+}
+
+.dsh-web-bridge-value {
+  border: 0.5px solid var(--dsw-alias-border-l2);
+}
+
+.dsh-web-bridge-value[role='status'] {
+  justify-content: center;
+}
+
+.dsh-web-bridge-field code,
+.dsh-web-bridge-field input {
+  font: var(--dsw-font-xs-13);
+  font-family: var(--ds-font-family-code);
+}
+
+.dsh-web-bridge-field input {
+  padding: 0;
+}
+
+.dsh-web-bridge-field:has(input[aria-invalid='true']) {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.dsh-web-bridge-field code {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dsh-web-bridge-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+
+  & > button {
+    white-space: nowrap;
+  }
+}
+
+.dsh-web-bridge-status {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xs-13);
+}
+
+/* A value the field cannot take is the host's row-level error: 12/18 under the control. */
+.dsh-web-bridge-invalid {
+  margin: -8px 0 0;
   color: var(--dsw-alias-state-error-primary);
+  font: var(--dsw-font-xxs-12);
+}
+
+.dsh-web-bridge-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
+
+  & > svg {
+    flex: none;
+    color: var(--dsw-alias-state-error-primary);
+  }
+  & > p {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--dsw-alias-label-secondary);
+    font: var(--dsw-font-xs-13);
+  }
+}
+
+/* The host stacks the card's rows below 480px. */
+@container (max-width: 480px) {
+  .dsh-web-bridge-head,
+  .dsh-web-bridge-link {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .dsh-web-bridge-link .dsh-web-bridge-field {
+    flex: none;
+  }
 }
