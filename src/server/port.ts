@@ -5,13 +5,14 @@ import { createServer } from 'node:net';
 import { defaultPort, isPort, type PortError, type PortPreference, type PortSettings } from '../shared';
 
 // https://fetch.spec.whatwg.org/#port-blocking
-const blockedPorts = new Set([
+export const blockedPorts = new Set([
   1719, 1720, 1723, 2049, 3659, 4045, 4190, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6679, 6697, 10080,
 ]);
 
 const headers = { 'Cache-Control': 'no-store' };
 
-function failure(error: PortError, status = 400) {
+function failure(error: PortError) {
+  const status = error === 'busy' || error === 'conflict' ? 409 : error === 'read' || error === 'write' ? 500 : 400;
   return Response.json({ error }, { status, headers });
 }
 
@@ -57,18 +58,6 @@ async function writePreference(file: string, port: number): Promise<PortPreferen
   }
 }
 
-async function parseInput(request: Request): Promise<PortPreference | Response> {
-  if (request.headers.get('x-dsh-web-bridge') !== '1') return new Response(null, { status: 403 });
-  try {
-    const input = JSON.parse(await request.text());
-    if (!isPort(input?.port)) return failure('port');
-    if (blockedPorts.has(input.port)) return failure('blocked');
-    return input;
-  } catch {
-    return failure('port');
-  }
-}
-
 export async function createPortSettings(file: string) {
   const initial = await readPreference(file);
   // The port handed to the webserver configuration for this run: the saved one while it is free,
@@ -79,23 +68,23 @@ export async function createPortSettings(file: string) {
   // Serialize the revision check and write across open settings pages.
   let queue: Promise<unknown> = Promise.resolve();
 
-  async function handle(request: Request, activePort: number) {
+  async function update(activePort: number, input?: PortPreference): Promise<PortSettings | PortError> {
     let saved = await readPreference(file);
-    if (request.method === 'POST') {
-      if (saved.issue === 'read') return failure('read', 500);
-      const input = await parseInput(request);
-      if (input instanceof Response) return input;
-      if (input.revision !== saved.revision) return failure('conflict', 409);
-      if (input.port && input.port !== activePort && !(await canBind(input.port))) return failure('busy', 409);
+    if (input) {
+      if (saved.issue === 'read') return 'read';
+      if (!isPort(input.port)) return 'port';
+      if (blockedPorts.has(input.port)) return 'blocked';
+      if (input.revision !== saved.revision) return 'conflict';
+      if (input.port && input.port !== activePort && !(await canBind(input.port))) return 'busy';
 
       try {
         saved = await writePreference(file, input.port);
       } catch {
-        return failure('write', 500);
+        return 'write';
       }
     }
 
-    const settings: PortSettings = {
+    return {
       port: saved.port,
       revision: saved.revision,
       activePort,
@@ -103,15 +92,26 @@ export async function createPortSettings(file: string) {
       fallback: fallback && saved.port === initial.port,
       issue: saved.issue,
     };
-    return Response.json(settings, { headers });
+  }
+
+  function run(activePort: number, input?: PortPreference) {
+    const result = queue.then(() => update(activePort, input));
+    queue = result.catch(() => {});
+    return result;
   }
 
   return {
     port,
-    handle(request: Request, activePort: number) {
-      const result = queue.then(() => handle(request, activePort));
-      queue = result.catch(() => {});
-      return result;
+    run,
+    async handle(request: Request, activePort: number) {
+      let input;
+      if (request.method === 'POST') {
+        if (request.headers.get('x-dsh-web-bridge') !== '1') return new Response(null, { status: 403 });
+        input = await request.json().catch(() => null);
+        if (!input) return failure('port');
+      }
+      const result = await run(activePort, input);
+      return typeof result === 'string' ? failure(result) : Response.json(result, { headers });
     },
   };
 }

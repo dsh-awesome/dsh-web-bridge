@@ -35,13 +35,17 @@ async function start(t, { startup = { host: '127.0.0.1', port: 0 }, profile = 'd
     dir = await mkdtemp(join(tmpdir(), 'dsh-web-bridge-'));
     t.after(() => rm(dir, { recursive: true, force: true }));
   }
-  const env = { dir, webServer: { port: 49152 } };
+  const env = { dir, webServer: { port: 49152, host: '127.0.0.1', protocol: 'http:' } };
   await apply({
     webStartup: startup,
     profileContext: { name: profile, dir },
     provide: (_, value) => (env.provided = value),
     inject: (_, register) =>
-      register({ webServer: env.webServer, connection: { fetch: { register: (route) => (env.route = route) } } }),
+      register({
+        webServer: env.webServer,
+        connection: { fetch: { register: (route) => (env[route.path.endsWith('/mcp') ? 'mcp' : 'route'] = route) } },
+        inject: (_, fn) => fn({ tools: { register: (t) => (env.tool = t) }, on: (_, f) => (env.pre = f) }),
+      }),
   });
   env.request = (init) => env.route.fetch(new Request('http://127.0.0.1:49152' + env.route.path, init));
   env.read = async () => (await env.request()).json();
@@ -152,4 +156,52 @@ test('a port DSH chose itself is reported read-only and the saved port is left a
     });
     assert.equal(await readFile(join(dir, 'dsh-web-bridge.json'), 'utf8'), saved);
   }
+});
+
+test('the bridge tool shows the current address, approves one preference and reports restart', async (t) => {
+  const env = await start(t);
+  const invocation = (args) => ({ arguments: args, signal: new AbortController().signal, name: 'web_bridge' });
+  const prepare = (exec) => env.pre(exec, async () => ({ kind: 'allow' }));
+  const run = async (exec) => JSON.parse(await env.tool.execute(exec.arguments, exec));
+  const read = invocation({ action: 'status' });
+  assert.equal((await prepare(read)).kind, 'allow');
+  assert.equal((await run(read)).address, 'http://127.0.0.1:49152/');
+  const edit = invocation({ action: 'set_port', port: 49152 });
+  assert.equal((await prepare(edit)).kind, 'ask');
+  const saved = await run(edit);
+  assert.equal(saved.savedPort, 49152);
+  assert.equal(saved.restartRequired, true);
+  assert.equal((await run(edit)).error, 'permission');
+  const stale = invocation({ action: 'set_port', port: 0 });
+  await prepare(stale);
+  await env.save(0, (await env.read()).revision);
+  assert.equal((await run(stale)).error, 'conflict');
+  for (const args of [{ action: 'status', token: true }, { action: 'set_port', port: 6000 }, { action: 'token' }]) {
+    assert.equal((await prepare(invocation(args))).kind, 'deny');
+  }
+});
+
+test('bridge MCP exposes only the origin of a fixed public address and rejects changes', async (t) => {
+  const { mcp } = await start(t, {
+    startup: { publicUrl: 'https://user:password@example.test/path?token=secret#hidden' },
+  });
+  const call = async (args) => {
+    const res = await mcp.fetch(
+      new Request('http://localhost' + mcp.path, {
+        method: 'POST',
+        headers: header,
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name: 'web_bridge', arguments: args },
+        }),
+      }),
+    );
+    return JSON.parse((await res.json()).result.content[0].text);
+  };
+  const data = await call({ action: 'status' });
+  assert.equal(data.address, 'https://example.test/');
+  assert.doesNotMatch(JSON.stringify(data), /token|secret|password|hidden|user|path/);
+  assert.equal((await call({ action: 'set_port', port: 0 })).error, 'override');
 });
