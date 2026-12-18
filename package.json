@@ -1,6 +1,6 @@
 {
   "name": "@dsh-awesome/dsh-web-bridge",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "icon": "./icon.png",
   "description": "Use your workspaces and sessions from the DSH desktop app in the browser.",
   "private": true,

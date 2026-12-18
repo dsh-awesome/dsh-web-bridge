@@ -9,6 +9,7 @@
 - **包名**：`@dsh-awesome/dsh-web-bridge`。
 - **slot**：`sidebar.footer.action`（侧栏底部的地球图标）、`settings.section` 与 `settings.section.icon`（“设置 → 网页桥接”）、`plugins.bundle.config` 与 `plugins.row.config`（插件页里的同一份端口设置，不带分区标题）。
 - **路由**：`/api/dsh-web-bridge/port`，`GET` 读取、`POST` 修改端口。`POST` 必须带 `X-DSH-Web-Bridge: 1`。不是 `desktop` 配置，或 DSH 启动时自行指定了端口、TLS、`publicUrl` 时，只注册 `GET`，返回只读的 `override` 状态。
+- **端口**：保存在 profile 目录的 `dsh-web-bridge.json`。没保存（或恢复默认，存为 `0`）时从 3080 起往上找第一个空闲端口（3080、3081、3082……）；保存的端口被占用时也这样找，设置页提示实际用的端口。
 - **宿主配置补丁**：`cordis.patch.yml` 为修改端口而整体替换宿主的 `webserver` 配置。改动时保留 `host`、`tls` 和压缩设置的原值，不要只写 `port`。移除插件会连带撤销这段配置。
 - **依赖宿主 DOM**：`layout.css` 用 `:has()` 把侧栏底部改成两列网格，地球图标排在“设置”一行的末尾，是有意的例外，保留注释。同一 slot 里其他插件的内容（如 status-panel 的摘要、multi-server 的挂载点）会占满整行、排在上方，改这段样式时要连同它们一起看。宿主升级侧边栏结构时首先检查这里。
 

@@ -10,6 +10,26 @@ import { apply } from '../dist/index.js';
 
 const header = { 'Content-Type': 'application/json', 'X-DSH-Web-Bridge': '1' };
 
+function canBind(port) {
+  return new Promise((resolve) => {
+    const server = createServer();
+    server.once('error', () => resolve(false));
+    server.listen({ host: '127.0.0.1', port, exclusive: true }, () => server.close(() => resolve(true)));
+  });
+}
+
+// The port DSH should get without a usable saved one: the first free port from `from` up.
+async function firstFree(from = 3080) {
+  for (let port = from; ; port++) if (await canBind(port)) return port;
+}
+
+async function occupy(t, port) {
+  const server = createServer().listen(port, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  return server.address().port;
+}
+
 async function start(t, { startup = { host: '127.0.0.1', port: 0 }, profile = 'desktop', dir } = {}) {
   if (!dir) {
     dir = await mkdtemp(join(tmpdir(), 'dsh-web-bridge-'));
@@ -37,7 +57,8 @@ test('a save needs the plugin header and a port the browser allows', async (t) =
   const response = await request();
   assert.equal(response.headers.get('cache-control'), 'no-store');
   const initial = await response.json();
-  assert.deepEqual(initial, { port: 0, revision: 'new', activePort: 49152, pending: false, fallback: false });
+  const fallback = !(await canBind(3080));
+  assert.deepEqual(initial, { port: 0, revision: 'new', activePort: 49152, pending: false, fallback });
   assert.equal((await save(5000, initial.revision, { 'Content-Type': 'application/json' })).status, 403);
   for (const port of [1023, 65536, 4321.5, '4070', null, 6000]) {
     const result = await save(port, initial.revision);
@@ -47,7 +68,7 @@ test('a save needs the plugin header and a port the browser allows', async (t) =
   assert.deepEqual(await read(), initial);
 });
 
-test('the second of two saves from the same revision is a conflict and reset returns to automatic', async (t) => {
+test('the second of two saves from the same revision is a conflict and reset returns to the default', async (t) => {
   const { read, save, dir } = await start(t);
   const { revision } = await read();
   const [first, second] = await Promise.all([save(49152, revision), save(0, revision)]);
@@ -66,12 +87,9 @@ test('the second of two saves from the same revision is a conflict and reset ret
   assert.equal((await read()).port, 0);
 });
 
-test('a busy port is refused on save and replaced by an automatic one on the next start', async (t) => {
+test('a busy port is refused on save and replaced by the default on the next start', async (t) => {
   const env = await start(t);
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => server.close());
-  const { port } = server.address();
+  const port = await occupy(t, 0);
   if (port === env.webServer.port) env.webServer.port++;
   const { revision } = await env.read();
   assert.equal((await (await env.save(port, revision)).json()).error, 'busy');
@@ -79,8 +97,21 @@ test('a busy port is refused on save and replaced by an automatic one on the nex
   env.webServer.port = port;
   assert.equal((await env.save(port, revision)).status, 200);
   const next = await start(t, { dir: env.dir });
-  assert.equal(next.provided.port, 0);
-  assert.equal((await next.read()).fallback, true);
+  assert.equal(next.provided.port, await firstFree());
+  const settings = await next.read();
+  assert.equal(settings.fallback, true);
+  assert.equal(settings.pending, false);
+});
+
+test('without a saved port DSH gets 3080, or the next free port above it', async (t) => {
+  if (!(await canBind(3080))) return t.skip('3080 is in use on this machine');
+  assert.equal((await start(t)).provided.port, 3080);
+  await occupy(t, 3080);
+  const second = await firstFree(3081);
+  await occupy(t, second);
+  const env = await start(t);
+  assert.equal(env.provided.port, await firstFree(second + 1));
+  assert.equal((await env.read()).fallback, true);
 });
 
 test('a malformed settings file is reported and the next save replaces it', async (t) => {

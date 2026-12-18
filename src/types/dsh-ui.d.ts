@@ -22,4 +22,8 @@ declare module '@deepseek-ai/dsh-client-ui-primitives/client' {
   export const IconGlobeOutlineMedium: Icon;
   export const IconGlobeOutlineRegular: Icon;
   export const IconWarningOutlineRegular: Icon;
+  export const IconCopyOutlineRegular: Icon;
+  export const IconEyeOutlineRegular: Icon;
+  export const IconEyeOffOutlineRegular: Icon;
+  export function useClipboardCopy(text: string): { copied: boolean; onCopy: () => void };
 }

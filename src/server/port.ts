@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 
-import { isPort, type PortError, type PortPreference, type PortSettings } from '../shared';
+import { defaultPort, isPort, type PortError, type PortPreference, type PortSettings } from '../shared';
 
 // https://fetch.spec.whatwg.org/#port-blocking
 const blockedPorts = new Set([
@@ -23,6 +23,12 @@ function canBind(port: number): Promise<boolean> {
       server.close((error) => resolve(!error));
     });
   });
+}
+
+async function firstFree(from: number) {
+  let port = from;
+  while (blockedPorts.has(port) || !(await canBind(port))) port++;
+  return port;
 }
 
 async function readPreference(file: string): Promise<PortPreference & { issue?: 'invalid' | 'read' }> {
@@ -65,9 +71,11 @@ async function parseInput(request: Request): Promise<PortPreference | Response> 
 
 export async function createPortSettings(file: string) {
   const initial = await readPreference(file);
-  const fallback = initial.port !== 0 && !(await canBind(initial.port));
-  // The port handed to the webserver configuration for this run.
-  const port = fallback ? 0 : initial.port;
+  // The port handed to the webserver configuration for this run: the saved one while it is free,
+  // otherwise the first free port from 3080 up.
+  const wanted = initial.port || defaultPort;
+  const port = initial.port && (await canBind(initial.port)) ? initial.port : await firstFree(defaultPort);
+  const fallback = port !== wanted;
   // Serialize the revision check and write across open settings pages.
   let queue: Promise<unknown> = Promise.resolve();
 
@@ -91,7 +99,7 @@ export async function createPortSettings(file: string) {
       port: saved.port,
       revision: saved.revision,
       activePort,
-      pending: saved.port !== port,
+      pending: saved.port !== initial.port,
       fallback: fallback && saved.port === initial.port,
       issue: saved.issue,
     };

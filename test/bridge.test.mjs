@@ -97,14 +97,25 @@ function setup({
 } = {}) {
   const react = createReact();
   const timers = new Map();
-  const env = { react, timers, opened: [], replaced: [], selected: [], navigations: 0, logins: 0, slots: [] };
+  const env = {
+    react,
+    timers,
+    opened: [],
+    replaced: [],
+    selected: [],
+    navigations: 0,
+    logins: 0,
+    slots: [],
+    copies: [],
+  };
+  env.clipboard = (text) => ({ copied: false, onCopy: () => env.copies.push(text) });
   const window = {
     location: { hash, pathname: '/', search: '' },
     history: { state: null, replaceState: (_, __, url) => env.replaced.push(url) },
     open: (...args) => env.opened.push(args),
     __ModuleLoader__: {
       load(definition) {
-        const host = new Proxy({}, { get: (_, name) => name });
+        const host = new Proxy({}, { get: (_, name) => (name === 'useClipboardCopy' ? env.clipboard : name) });
         env.plugin = definition.factory((id) => (id === 'react' ? react : host));
       },
     },
@@ -305,6 +316,40 @@ test('the address is edited and saved through the document base with the plugin 
   assert.equal(requests[1].headers['X-DSH-Web-Bridge'], '1');
   assert.deepEqual(JSON.parse(requests[1].body), { port: 5000, revision: 'r1' });
   assert.equal(textOf(find(render(), byRole('status'))), '重启 DSH 后使用端口 5000');
+});
+
+test('the settings key card hides the key until asked and copies it', async () => {
+  const env = setup();
+  const render = env.mount('settings.section');
+  const card = () => find(render(), (node) => node.props['aria-label'] === '登录密钥');
+  card();
+  await settle();
+  const code = () => textOf(find(card(), (node) => node.type === 'code'));
+  assert.equal(code(), '•'.repeat(24));
+  const eye = () => find(card(), (node) => node.type === 'Button' && node.props['aria-pressed'] !== undefined);
+  assert.equal(eye().props['aria-label'], '显示密钥');
+  eye().props.onClick();
+  assert.equal(code(), 'secret');
+  assert.equal(eye().props['aria-label'], '隐藏密钥');
+  find(card(), button('复制')).props.onClick();
+  assert.deepEqual(env.copies, ['secret']);
+});
+
+test('the key card reports a missing sign-in link and retries', async () => {
+  const env = setup();
+  env.loginUrl = async () => ({ ok: false });
+  const render = env.mount('settings.section');
+  const card = () => find(render(), (node) => node.props['aria-label'] === '登录密钥');
+  card();
+  await settle();
+  assert.equal(textOf(find(card(), byRole('alert'))), '无法生成本机登录链接，请检查“设置 → 远程连接”');
+  assert.equal(find(card(), button('复制')), undefined);
+  env.loginUrl = async () => ({ ok: true, value: loginURL });
+  find(card(), button('重试')).props.onClick();
+  card();
+  await settle();
+  assert.equal(find(card(), byRole('alert')), undefined);
+  assert.equal(find(card(), button('复制')).props.disabled, false);
 });
 
 test('a port DSH chose itself is shown read-only with the reason', async () => {

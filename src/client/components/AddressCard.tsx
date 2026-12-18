@@ -1,30 +1,11 @@
 import * as React from 'react';
-import {
-  Button,
-  IconGlobeOutlineRegular,
-  IconWarningOutlineRegular,
-  Input,
-  StateDot,
-} from '@deepseek-ai/dsh-client-ui-primitives/client';
+import { Button, IconGlobeOutlineRegular, Input, StateDot } from '@deepseek-ai/dsh-client-ui-primitives/client';
 
 import type { ClientContext } from '../context';
 import { useOpenBrowser } from '../hooks/use-open-browser';
 import { usePortSettings } from '../hooks/use-port-settings';
 import { text } from '../locale';
-
-function Alert({ message, action }: { message: string; action?: { label: string; run: () => void } }) {
-  return (
-    <div className="dsh-web-bridge-alert">
-      <IconWarningOutlineRegular size={16} />
-      <p role="alert">{message}</p>
-      {action && (
-        <Button variant="outline" size="sm" onClick={action.run}>
-          {action.label}
-        </Button>
-      )}
-    </div>
-  );
-}
+import { Alert } from './Alert';
 
 export function AddressCard({ ctx }: { ctx: ClientContext }) {
   const port = usePortSettings();

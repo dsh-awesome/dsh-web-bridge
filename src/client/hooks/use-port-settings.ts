@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { isPort, portPath, type PortError, type PortPreference, type PortSettings } from '../../shared';
+import { defaultPort, isPort, portPath, type PortError, type PortPreference, type PortSettings } from '../../shared';
 import { text } from '../locale';
 
 export type AddressError = 'address' | 'port';
@@ -92,7 +92,7 @@ export function usePortSettings() {
   const action: 'reload' | 'retry' | undefined =
     issue === 'conflict' ? 'reload' : issue === 'network' || issue === 'read' ? 'retry' : undefined;
   const invalid = typeof port === 'string' || error === 'blocked' || error === 'busy' || error === 'port';
-  // Opening the editor must not pin an automatically assigned port.
+  // Opening the editor must not pin the default port.
   const changed = settings?.issue === 'invalid' || (value !== initial && port !== settings?.port);
   const canSave = editing && changed && !readOnly && !saving && !invalid && !action;
 
@@ -115,7 +115,7 @@ export function usePortSettings() {
   function status() {
     if (issue === 'override' || issue === 'invalid') return text.port[issue];
     if (!settings || editing) return;
-    if (settings.fallback) return text.port.fallback(settings.port);
+    if (settings.fallback) return text.port.fallback(settings.port || defaultPort, settings.activePort);
     if (settings.pending) return text.port.restart(settings.port);
     if (saved) return text.common.saved;
   }

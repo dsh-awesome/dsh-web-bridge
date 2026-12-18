@@ -180,3 +180,10 @@
     flex: none;
   }
 }
+
+/* An icon-only action keeps the 28px square of the host's small buttons. */
+.dsh-web-bridge-actions > .dsh-web-bridge-icon {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}

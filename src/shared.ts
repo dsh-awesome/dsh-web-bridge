@@ -1,5 +1,7 @@
 export const name = 'dsh-web-bridge';
 export const portPath = '/api/dsh-web-bridge/port';
+// DSH Web's own port. A saved port of 0 means this one, or the first free port above it.
+export const defaultPort = 3080;
 
 export interface PortPreference {
   port: number;

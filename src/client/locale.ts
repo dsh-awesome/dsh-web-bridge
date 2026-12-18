@@ -33,8 +33,17 @@ const zh = {
     reset: '恢复默认',
     override: '端口由 DSH 配置指定',
     invalid: '端口设置无效，请重新保存',
-    restart: (port: number) => (port ? `重启 DSH 后使用端口 ${port}` : '重启 DSH 后使用自动分配的端口'),
-    fallback: (port: number) => `端口 ${port} 不可用，已改用自动分配的端口`,
+    restart: (port: number) => (port ? `重启 DSH 后使用端口 ${port}` : '重启 DSH 后使用默认端口'),
+    fallback: (port: number, active: number) => `端口 ${port} 不可用，已改用端口 ${active}`,
+  },
+
+  key: {
+    title: '登录密钥',
+    hint: '在其他设备打开 DSH 时粘贴此密钥登录。它可完全访问 DSH，重启 DSH 后失效',
+    show: '显示密钥',
+    hide: '隐藏密钥',
+    copy: '复制',
+    copied: '已复制',
   },
 
   errors: {
@@ -76,8 +85,17 @@ const en: typeof zh = {
     reset: 'Reset to default',
     override: 'Port set by the DSH configuration',
     invalid: 'Port settings are invalid; save again',
-    restart: (port) => (port ? `Restart DSH to use port ${port}` : 'Restart DSH to use an automatically assigned port'),
-    fallback: (port) => `Port ${port} is unavailable; using an automatically assigned port`,
+    restart: (port) => (port ? `Restart DSH to use port ${port}` : 'Restart DSH to use the default port'),
+    fallback: (port, active) => `Port ${port} is unavailable; using port ${active}`,
+  },
+
+  key: {
+    title: 'Sign-in key',
+    hint: 'Paste this key to sign in to DSH on another device. It grants full access to DSH and expires when DSH restarts',
+    show: 'Show key',
+    hide: 'Hide key',
+    copy: 'Copy',
+    copied: 'Copied',
   },
 
   errors: {
