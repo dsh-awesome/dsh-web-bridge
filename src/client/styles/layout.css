@@ -6,6 +6,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  /* The host's Settings row keeps 8px between the button and its status (such as Update). */
+  column-gap: 8px;
 
   & > :has(> [data-slot='sidebar.footer.action']) {
     display: contents;
@@ -16,9 +18,11 @@
   }
 }
 
+/* Themes may change the button height; the icon button stays square at any of them. */
 .dsh-web-bridge-action[data-wide] {
   order: 1;
-  width: 36px;
+  width: auto;
+  aspect-ratio: 1;
   padding: 0;
 }
 
