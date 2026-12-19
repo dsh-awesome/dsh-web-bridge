@@ -1,6 +1,6 @@
 {
   "name": "@dsh-awesome/dsh-web-bridge",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "icon": "./icon.png",
   "description": "Use your workspaces and sessions from the DSH desktop app in the browser.",
   "private": true,
@@ -43,8 +43,7 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-api-workspace-controller",
         "@deepseek-ai/dsh-client-ui-settings-general",
-        "@deepseek-ai/dsh-client-ui-primitives",
-        "@deepseek-ai/dsh-client-ui-plugin-manager"
+        "@deepseek-ai/dsh-client-ui-primitives"
       ]
     }
   },
